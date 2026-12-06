@@ -1,6 +1,6 @@
-# sql-notes
+# Excel-notes
 
-My personal SQL notes, organized by topic. Examples use simple tables like `customers`, `orders`, and `employees`.
+My personal Excel notes, organized by topic. Examples use simple tables like `customers`, `orders`, and `employees`.
 
 | Folder | Topic |
 |---|---|
