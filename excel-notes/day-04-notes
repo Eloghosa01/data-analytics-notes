@@ -1,0 +1,42 @@
+Day 4: Excel Notes (Cleaning)
+
+Example dataset (messy on purpose)
+
+| A: Name          | B: Product |
+|------------------|------------|
+| "  ada   obi  " | Laptop     |
+| TUNDE BELLO      | Phone      |
+| (blank)          | Laptop     |
+| chioma eze       | Tablet     |
+
+Rows 2 to 5. A2 has extra spaces, A3 is all caps, A4 is empty.
+
+  
+Note 4: UNIQUE
+
+Returns a list of the distinct values in a range, with duplicates removed. The results automatically spill into the cells below.
+
+Example: `=UNIQUE(B2:B5)` → Laptop, Phone, Tablet
+
+Useful for: getting a clean list of products, customers, or categories. Works in Excel 365 and 2021 or newer.
+
+
+ Note 5: PROPER
+
+Capitalises the first letter of every word and lowercases the rest. It fixes inconsistent text casing.
+
+Example: `=PROPER(A3)` → Tunde Bello
+
+Useful for: standardising names, cities, and titles. Watch out: names like McDonald become Mcdonald.
+
+
+Note 6: Cleaning pattern (TRIM + PROPER + handling blanks)
+
+TRIM removes extra spaces, PROPER fixes the casing, and IF replaces empty cells (nulls) with a default label. Nesting them cleans up a column in a single formula.
+
+Example: `=IF(TRIM(A2)="","Unknown",PROPER(TRIM(A2)))`
+- A2 → Ada Obi
+- A3 → Tunde Bello
+- A4 → Unknown
+
+Useful for: cleaning raw data before analysis, so spaces, casing, and blanks don't break your counts or pivots.
