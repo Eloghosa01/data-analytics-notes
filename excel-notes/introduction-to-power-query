@@ -1,0 +1,153 @@
+# Introduction to Power Query
+
+Power Query is a tool inside Excel that **gets** data, **reshapes** it and **loads** the result back. Every action is recorded as a step. When the source data changes, click **Refresh** and all the steps run again.
+
+- The original data is never changed. Power Query works on a copy.
+- A **query** is a saved recipe: the data source plus the steps.
+- It is not live. Results update only after a refresh.
+
+---
+
+## 1. Setup
+
+1. Save a backup copy of the file.
+2. Click any cell in the data, press **Ctrl + T**, tick **My table has headers**.
+3. Rename the table on the **Table Design** tab with a `tbl_` prefix, e.g. `tbl_Orders_Nov`.
+4. Open the editor: **Data > From Table/Range**.
+
+To reopen later: double-click a query in **Data > Queries & Connections**.
+
+## 2. The Editor at a Glance
+
+| Area | Location | Purpose |
+| --- | --- | --- |
+| Queries pane | Left | List of queries |
+| Data preview | Middle | Data after the selected step (read-only) |
+| Query Settings | Right | Query name and **Applied Steps** |
+| Formula bar | Above data | Code behind a step (View > Formula Bar) |
+
+**Ribbon tabs:** Home (load, remove rows, append, merge), Transform (changes the selected column), Add Column (creates a new column), View (data quality tools).
+
+## 3. Key Concepts
+
+**Applied Steps = undo button.** There is no Ctrl + Z. Click the **X** beside a step to remove it. Deleting a step in the middle can break later steps.
+
+**Data types** (icon beside each header):
+
+| Icon | Type |
+| --- | --- |
+| ABC | Text |
+| 123 | Whole number |
+| 1.2 | Decimal number |
+| Calendar | Date |
+| ABC123 | Not set (avoid) |
+
+**null vs Error:** `null` is an empty cell. `Error` means a step could not process the value (e.g. turning the word "two" into a number). Click beside the word Error to see why.
+
+**Quality tools:** View > tick *Column quality*, *Column distribution*, *Column profile*. Switch profiling from "top 1000 rows" to **entire data set**.
+
+**Saving:** Home > **Close & Load**. Use **Close & Load To > Only Create Connection** for source queries that don't need their own sheet.
+
+---
+
+## 4. Core Operations
+
+### Append (stack tables)
+
+1. Load each table as **Connection Only**.
+2. **Home > Append Queries as New > Three or more tables**.
+3. Rename the result (e.g. `Orders_All`).
+4. Check: row count = sum of the source tables' data rows.
+
+> Extra columns full of null mean the headers differ between sheets (e.g. `Store_ID` vs `Store ID`). Rename them to match.
+
+### Clean (keep this order: text, types, errors, duplicates)
+
+**A. Trim and standardise text**
+- Select the text columns: **Transform > Format > Trim**, then **Clean**.
+- IDs: **UPPERCASE**. Names and payment methods: **Capitalize Each Word**.
+- Trim doesn't remove double spaces between words. Use **Replace Values** (two spaces to one).
+- Check each column's filter list for variants (e.g. `Pos` vs `POS`) and fix with Replace Values.
+
+**B. Set data types**
+- IDs, names, payment method: Text. Date: Date. Quantity: Whole Number. Price and Discount: Decimal.
+- If day and month swap: type icon > **Using Locale** > Date > English (United Kingdom).
+- If Discount is 10 meaning 10%, divide by 100.
+
+**C. Handle errors**
+- To see them: **Home > Keep Rows > Keep Errors**, read the causes, then delete that step.
+- Fix by case:
+  - Value is obvious: **Replace Values** before the type-change step.
+  - Value unknown: **Replace Errors** with `null`.
+  - Row unusable: **Remove Errors**.
+- Be careful with Discount: null is treated as no discount.
+
+**D. Remove duplicates**
+- Count rows before (**Transform > Count Rows**, then delete the step).
+- Select **all** columns, then **Home > Remove Rows > Remove Duplicates**.
+- Count again. Rows removed = Before − After.
+- Never use only the order ID: one order can have several product lines.
+
+### Merge (lookup columns, like XLOOKUP)
+
+1. Prepare the lookup table: Trim, Clean, UPPERCASE, type Text on the key. Check the key is unique (Distinct = Unique), otherwise rows multiply.
+2. In the main query: **Home > Merge Queries** (not "as New").
+3. Select the matching key column in both tables.
+4. Join Kind: **Left Outer** (keeps every order).
+5. Expand the new column, tick only the needed fields, untick *Use original column name as prefix*.
+6. Check: row count is unchanged.
+
+**Finding unmatched rows:** filter the expanded column for `(null)`, inspect the keys, then **delete the filter step**.
+
+| Cause | Action |
+| --- | --- |
+| ID not in lookup table | Keep the row and report it |
+| Typo (letter O vs zero, hyphen) | Replace Values before the merge |
+| Blank key | Keep and report it |
+| Looks identical in both | Redo cleaning on both sides (hidden space, case, type) |
+
+### Unpivot (month columns to rows)
+
+1. Load the wide table. Trim and UPPERCASE the ID, remove any Total column or row.
+2. Select the ID column only.
+3. **Transform > Unpivot Columns > Unpivot Other Columns** (also catches future month columns).
+4. Rename **Attribute** to `Month` and **Value** to `Target`. Set types.
+5. Check: rows = stores × months (blank targets are dropped).
+
+### Calculated column
+
+**Add Column > Custom Column**, e.g. `Line_Total`:
+
+```
+[Quantity] * [Unit_Price_NGN] * (1 - (if [Discount] = null then 0 else [Discount]))
+```
+
+- Names are case-sensitive. `if`, `then`, `else`, `null` are lowercase.
+- A null price or quantity gives a null total. Leave it, since 0 would wrongly say the sale was worth nothing.
+- Set the type to Decimal Number.
+
+---
+
+## 5. Test the Refresh
+
+1. Add a new row at the bottom of a source table (press **Tab** in the last cell).
+2. **Data > Refresh All**.
+3. Filter the output for the new order ID. It should appear with a `Line_Total`.
+
+If it doesn't appear: check the row is inside the table border, isn't an exact duplicate, and wasn't removed as an error. If the source is a separate file, save it first.
+
+**Why it works:** Power Query saves the steps, not a fixed result. Refresh reruns the append, cleaning, merge and calculation on the current data.
+
+---
+
+## 6. Quick Checklist
+
+- [ ] Source data is an Excel Table with a clear name
+- [ ] Source queries are Connection Only
+- [ ] Text cleaned (Trim, Clean, case) before types and duplicates
+- [ ] Data types set on every column
+- [ ] Errors reviewed, not blindly replaced
+- [ ] Duplicates removed on **all** columns
+- [ ] Merge key cleaned on both sides, row count unchanged after merge
+- [ ] Temporary steps (Count Rows, Keep Errors, null filters) deleted
+- [ ] Refresh tested with a new row
